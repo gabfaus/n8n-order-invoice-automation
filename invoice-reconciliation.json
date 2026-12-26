@@ -1,0 +1,70 @@
+{
+  "name": "Invoice reconciliation — synthetic demo",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{expected:[{sku:\"PART-A\",quantity:2},{sku:\"PART-B\",quantity:6}],received:[{sku:\"PART-A\",quantity:2},{sku:\"PART-B\",quantity:4},{sku:\"PART-B\",quantity:1},{sku:\"PART-C\",quantity:1}]}}];"
+      },
+      "name": "Synthetic fixture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "jsCode": "const {expected,received}=$input.first().json;\nfunction sum(rows){const m=new Map();for(const r of rows){if(!Number.isInteger(r.quantity)||r.quantity<=0)throw Error(\"Invalid quantity\");m.set(r.sku,(m.get(r.sku)||0)+r.quantity)}return m}\nconst e=sum(expected),r=sum(received);\nconst comparison=[...new Set([...e.keys(),...r.keys()])].sort().map(sku=>({sku,expected:e.get(sku)||0,received:r.get(sku)||0,difference:(r.get(sku)||0)-(e.get(sku)||0)}));\nreturn [{json:{comparison,matched:comparison.every(x=>x.difference===0),exceptions:comparison.filter(x=>x.difference!==0),delivery:\"preview-only\"}}];"
+      },
+      "name": "Calculate preview",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-000000000003"
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Synthetic fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic fixture": {
+      "main": [
+        [
+          {
+            "node": "Calculate preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

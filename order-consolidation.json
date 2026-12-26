@@ -1,0 +1,70 @@
+{
+  "name": "Order consolidation — synthetic demo",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "const orderPages = [\n [{id:\"ORDER-01\",status:\"fulfilled\",lines:[{sku:\"KIT-ALPHA\",quantity:2}]},{id:\"ORDER-02\",status:\"cancelled\",lines:[{sku:\"PART-B\",quantity:10}]}],\n [{id:\"ORDER-01\",status:\"fulfilled\",lines:[{sku:\"KIT-ALPHA\",quantity:2}]},{id:\"ORDER-03\",status:\"fulfilled\",lines:[{sku:\"PART-A\",quantity:1},{sku:\"UNKNOWN\",quantity:1}]},{id:\"ORDER-04\",status:\"fulfilled\",lines:[{sku:\"PART-B\",quantity:2}]}]\n];\nreturn [{json:{orderPages,composition:{\"KIT-ALPHA\":[{sku:\"PART-A\",quantity:1},{sku:\"PART-B\",quantity:2}],\"PART-A\":[{sku:\"PART-A\",quantity:1}],\"PART-B\":[{sku:\"PART-B\",quantity:1}]},processedIds:[]}}];"
+      },
+      "name": "Synthetic fixture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "jsCode": "const {orderPages,composition,processedIds}=$input.first().json;\nconst seen=new Set(processedIds), totals=new Map(), processed=[], exceptions=[];\nfor(const order of orderPages.flat()){\n if(seen.has(order.id)||order.status!==\"fulfilled\") continue;\n seen.add(order.id);\n const local=[];\n for(const line of order.lines){\n  const components=composition[line.sku];\n  if(!Array.isArray(components)||!Number.isInteger(line.quantity)||line.quantity<=0||components.some(c=>!Number.isInteger(c.quantity)||c.quantity<=0)){\n   exceptions.push({orderId:order.id,sku:line.sku,reason:\"invalid-or-missing-composition\"});continue;\n  }\n  for(const c of components) local.push({sku:c.sku,quantity:c.quantity*line.quantity});\n }\n // Do not silently aggregate an order with unresolved lines.\n if(exceptions.some(e=>e.orderId===order.id)) continue;\n for(const c of local) totals.set(c.sku,(totals.get(c.sku)||0)+c.quantity);\n processed.push(order.id);\n}\nreturn [{json:{processed,requirements:[...totals].sort(([a],[b])=>a.localeCompare(b)).map(([sku,quantity])=>({sku,quantity})),exceptions,delivery:\"preview-only\"}}];"
+      },
+      "name": "Calculate preview",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-000000000003"
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Synthetic fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic fixture": {
+      "main": [
+        [
+          {
+            "node": "Calculate preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

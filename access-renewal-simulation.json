@@ -1,0 +1,70 @@
+{
+  "name": "Access renewal — synthetic simulation",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "10000000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{clock:1000,renewBefore:60,instances:[{alias:\"STORE-A\",expiresAt:1040,mockOutcome:\"success\"},{alias:\"STORE-B\",expiresAt:1320,mockOutcome:\"success\"},{alias:\"STORE-C\",expiresAt:990,mockOutcome:\"failure\"}]}}];"
+      },
+      "name": "Synthetic fixture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "id": "10000000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "jsCode": "const {clock,renewBefore,instances}=$input.first().json;\nconst results=instances.map(x=>{\n if(!Number.isFinite(x.expiresAt))return {alias:x.alias,status:\"invalid-expiry\"};\n if(x.expiresAt-clock>renewBefore)return {alias:x.alias,status:\"not-due\",expiresAt:x.expiresAt};\n if(x.mockOutcome!==\"success\")return {alias:x.alias,status:\"renewal-failed\",expiresAt:x.expiresAt};\n return {alias:x.alias,status:\"simulated-renewal\",expiresAt:clock+3600};\n});\nreturn [{json:{results,mode:\"simulation-only\",externalRequests:0}}];"
+      },
+      "name": "Calculate preview",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "10000000-0000-4000-8000-000000000003"
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Synthetic fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic fixture": {
+      "main": [
+        [
+          {
+            "node": "Calculate preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
